@@ -1,5 +1,7 @@
-from pydantic import BaseModel, field_validator
 import os
+
+from pydantic import BaseModel, ValidationError, field_validator
+from pydantic.functional_validators import ValidateAs
 
 
 class Parsing(BaseModel):
@@ -23,4 +25,8 @@ class Parsing(BaseModel):
 
 
 if __name__ == "__main__":
-    Parsing(output="data/output/results.json")
+    try:
+        p = Parsing(output="data/output/results.json")
+        print(p)
+    except ValidationError as e:
+        print("Error:", e)
