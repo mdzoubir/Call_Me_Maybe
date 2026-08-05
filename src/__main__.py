@@ -1,62 +1,52 @@
-import argparse
-import os
 import sys
-import json
-
-from pydantic import BaseModel, ValidationError, field_validator
-
-
-class Parsing(BaseModel):
-    functions_definition: str = "data/input/functions_definition.json"
-    input: str = "data/input/function_calling_tests.json"
-    output: str = "data/output/function_calling_results.json"
-
-    @field_validator("functions_definition", "input")
-    def validate_path(cls, f: str) -> str:
-        exist = os.path.exists(f)
-        if not exist:
-            raise ValueError(f"file not found: {f}")
-        return f
-
-    @field_validator("output")
-    def validate_output(cls, file_path: str) -> str:
-        parent = os.path.dirname(file_path)
-        if parent:
-            os.makedirs(parent, exist_ok=True)
-        return file_path
-
-    @field_validator("functions_definition", "input")
-    def validate_json(cls, file_path: str) -> str:
-        try:
-            with open(file_path, "r") as file:
-                json.load(file)
-            print("Success: JSON syntax is valid.")
-        except json.JSONDecodeError as e:
-            raise ValueError(f"Invalid JSON syntax in {file_path}: {e}")
-        return file_path
+import argparse
+from llm_sdk import Small_LLM_Model
+from .schema import load_functions_definition
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="function calling")
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Constrained Decoding Engine for Function Calling"
+    )
     parser.add_argument(
         "--functions_definition",
         type=str,
-        default="data/input/functions_definition.json",
+        default="data/input/functions_definition.json"
     )
     parser.add_argument(
-        "--input", type=str, default="data/input/function_calling_tests.json"
+        "--input",
+        type=str,
+        default="data/input/function_calling_tests.json"
     )
     parser.add_argument(
-        "--output", type=str, default="data/output/function_calling_results.json"
+        "--output",
+        type=str,
+        default="data/output/function_calling_results.json"
     )
     args = parser.parse_args()
+
+    print(f"Functions Path: {args.functions_definition}")
+    print(f"Input Path:     {args.input}")
+    print(f"Output Path:    {args.output}")
+
+    print("\n[+] Initializing Small_LLM_Model...")
+    model = Small_LLM_Model()
+
+    sample_text = "what is the remainder of dividing 10 by 3"
+    token_ids = model.encode(sample_text)[0].tolist()
+    MAX_TOKENS = 0
+
+    for _ in range(MAX_TOKENS):
+        logits = model.get_logits_from_input_ids(token_ids)
+        next_token_id = logits.index(max(logits))
+        token_ids.append(next_token_id)
+        sample_text += model.decode([next_token_id])
+        print(sample_text)
+    print(load_functions_definition(args.functions_definition))
+
+if __name__ == "__main__":
     try:
-        settings = Parsing(
-            functions_definition=args.functions_definition,
-            input=args.input,
-            output=args.output,
-        )
-    except ValidationError as e:
-        print("error :", e)
+        main()
+    except Exception as e:
+        print(f"Error {e}", file=sys.stderr)
         sys.exit(1)
-    print(settings)

@@ -1,14 +1,11 @@
 [project]
-name = "call-me-maybe"
+name = "call_me_maybe"
 version = "0.1.0"
-description = "Function calling via contrained decoding"
 requires-python = ">=3.10"
-dependencies = [
-    "flake8>=7.3.0",
-    "numpy",
-    "pydantic",
-]
+dependencies = ["pydantic", "numpy", "llm_sdk"]
 
+[tool.uv]
+package = false
 
-[tool.mypy]
-python_executable = ".venv/bin/python"
+[tool.uv.sources]
+llm_sdk = { path = "./llm_sdk" }
