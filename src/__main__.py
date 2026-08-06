@@ -1,6 +1,9 @@
 import sys
 import argparse
 from llm_sdk import Small_LLM_Model
+from src.decoder import mask_logits
+from src.fsm import JSONTracker
+from src.vocab import build_id_to_string # type: ignore[attr-defined]
 from .schema import load_functions_definition
 
 
@@ -42,7 +45,27 @@ def main() -> None:
         token_ids.append(next_token_id)
         sample_text += model.decode([next_token_id])
         print(sample_text)
-    print(load_functions_definition(args.functions_definition))
+
+    current_sequence = ""
+    generated_ids: list[int] = []
+    tracker = JSONTracker(load_functions_definition(args.functions_definition))
+    print("[+] Building token lookup table (one-time)...")
+    vocab = build_id_to_string(model.get_path_to_vocab_file(), model.decode)
+    print(f"[+] Loaded {len(vocab)} tokens")
+    for _ in range(30):
+        logits = model.get_logits_from_input_ids(token_ids + generated_ids)
+        masked = mask_logits(logits, vocab, tracker, current_sequence)
+
+        if max(masked) == float("-inf"):
+            print(f"[STOPPED] No valid tokens left. Sequence so far: {current_sequence!r}")
+            break
+
+        next_id = masked.index(max(masked))
+        next_str = vocab[next_id]
+
+        current_sequence += next_str
+        generated_ids.append(next_id)
+        print(repr(current_sequence))
 
 if __name__ == "__main__":
     try:

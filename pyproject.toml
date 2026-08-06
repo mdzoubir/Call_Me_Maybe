@@ -2,7 +2,12 @@
 name = "call_me_maybe"
 version = "0.1.0"
 requires-python = ">=3.10"
-dependencies = ["pydantic", "numpy", "llm_sdk"]
+dependencies = [
+    "pydantic",
+    "mypy",
+    "llm_sdk",
+    "flake8>=7.3.0",
+]
 
 [tool.uv]
 package = false
