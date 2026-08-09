@@ -37,5 +37,14 @@
     "returns": {
       "type": "string"
     }
+  },
+  {
+    "name": "fn_set_active",
+    "description": "Set the active status of a record.",
+    "parameters": {
+      "id": { "type": "number" },
+      "active": { "type": "boolean" }
+    },
+    "returns": { "type": "boolean" }
   }
 ]

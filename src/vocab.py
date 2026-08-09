@@ -7,14 +7,25 @@ def build_id_to_string(
     vocab_path: str,
     decode_fn: Callable[[List[int]], str],
 ) -> Dict[int, str]:
-    """
-    Build an id-to-token-string lookup using the tokenizer's real decode
-    function, not the raw vocab.json keys.
+    """Build a token-ID-to-string lookup using the tokeniser's decode function.
 
-    vocab.json stores tokens in raw BPE form, where a leading space is
-    represented by a marker character (commonly 'Ġ') instead of an
-    actual space. Reversing vocab.json directly returns that marker, not
-    the real text — which breaks any string-level grammar check.
+    Reading ``vocab.json`` directly gives raw BPE representations where a
+    leading space is encoded as a special marker character (e.g. ``Ġ``)
+    rather than a real space.  Reversing the file therefore returns the
+    marker, not the actual text, which breaks any string-level grammar check.
+    This function decodes every token ID through the model's own decode
+    function to obtain the real surface string for each token.
+
+    Args:
+        vocab_path: Absolute or relative path to the tokeniser's
+            ``vocab.json`` file.
+        decode_fn: A callable that maps a list of one token ID to its
+            decoded string, e.g. ``model.decode``.
+
+    Returns:
+        A ``dict`` mapping each token ID (``int``) to its decoded text
+        (``str``).  Token IDs that are not present in the vocabulary are
+        excluded.  The dict covers IDs ``0`` through ``max_id`` inclusive.
     """
     try:
         with open(vocab_path, 'r') as f:

@@ -1,9 +1,9 @@
 [
   {
-    "prompt": "What is the sum of 2 and 3?"
+    "prompt": "What is the sum of 2.3 and  3.3?"
   },
   {
-    "prompt": "What is the sum of 265 and 345?"
+    "prompt": "What is the sum of -265 and 345?"
   },
   {
     "prompt": "Greet shrek"
@@ -13,5 +13,7 @@
   },
   {
     "prompt": "Reverse the string 'hello'"
-  }
+  },
+  { "prompt": "Set record -5 to active true" },
+  { "prompt": "What is the sum of -10 and 4?" }
 ]
