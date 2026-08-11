@@ -91,61 +91,34 @@ def token_is_allowed(
 
 
 # Prompt builder
-
 def build_prompt(
     user_request: str, functions: List[FunctionDefinition]
 ) -> str:
-    """Build the full text fed to the language model.
-
-    The prompt consists of three parts:
-
-    1. A human-readable list of all available functions and their
-       parameter types.
-    2. The user's request stated as a task.
-    3. The opening of the JSON object the model must complete, ending
-       with ``"name": "`` so the model continues from the function name.
-
+    """Build the minimal prompt fed to the language model.
+    Contains only what constrained decoding cannot supply itself:
+    the set of callable function signatures (name + parameter types)
+    and the user's natural-language request.  The JSON prefix at the
+    end anchors the tracker to Phase 1 (function-name selection).
     Args:
-        user_request: The natural-language instruction from the user,
-            e.g. ``"What is the sum of 2.3 and 3.3?"``.
-        functions: The list of available function definitions used to
-            build the description block inside the prompt.
-
+        user_request: The natural-language instruction from the user.
+        functions: Available function definitions.
     Returns:
-        The complete prompt string ready to be tokenised and fed to the
-        model.  The model is expected to generate everything after
-        ``"name": "``.
+        The complete prompt string ready to be tokenised.
     """
-    function_descriptions = []
+    function_lines = []
     for fn in functions:
-        params_summary = (
-            "{"
-            + ", ".join(
-                f'"{name}": "{info.type}"'
-                for name, info in fn.parameters.items()
-            )
-            + "}"
+        params = ", ".join(
+            f'{name}: {info.type}'
+            for name, info in fn.parameters.items()
         )
-        function_descriptions.append(
-            f'- {fn.name}: {fn.description} '
-            f'Required parameters: {params_summary}'
-        )
-
-    all_functions_text = "\n".join(function_descriptions)
-
-    # The prompt ends with the opening of the JSON the model must fill in.
-    # The model will generate: fn_name", "parameters": {"key": value}}
+        function_lines.append(f"- {fn.name}({params})")
     prompt = (
-        f"Available functions:\n{all_functions_text}\n\n"
+        f"Functions:\n" + "\n".join(function_lines) + "\n\n"
         f"Task: {user_request}\n"
-        f"Respond with a strict JSON object containing 'prompt', "
-        f"'name', and 'parameters'.\n\n"
         f'[{{"prompt": "{user_request}", "name": "'
     )
     return prompt
 
-
-# Constrained decoding loop for one prompt
 
 def generate_json_for_prompt(
     model: Small_LLM_Model,
@@ -188,35 +161,31 @@ def generate_json_for_prompt(
     """
     full_prompt = build_prompt(user_request, functions)
 
-    # Convert the prompt text into a list of token IDs.
-    input_token_ids = list(model.encode(full_prompt)[0])
+    input_token_ids = (model.encode(full_prompt)[0]).tolist()
 
     # `generated_text` grows as the model generates tokens.
     # It only holds the part AFTER '"name": "', for example:
     #   fn_add_numbers", "parameters": {"a": 2.0, "b": 3.0}}
     generated_text = ""
 
-    for step in range(MAX_STEPS):
-
+    for _ in range(MAX_STEPS):
         # Step 1: get the model's raw scores for every possible next token.
         logits = model.get_logits_from_input_ids(input_token_ids)
-
         # Step 2: ask the tracker what is allowed at this point.
         allowed_next = tracker.get_allowed_next(generated_text)
+        print("----get allowed next ", tracker.get_allowed_next(generated_text))
+        print("----allowed next ", allowed_next)
 
         # An empty allowed list means the JSON object is complete.
         if not allowed_next:
             break
 
-        # Step 3: mask every token that is not allowed to -inf.
         for token_id in range(len(logits)):
-            # Mask token IDs that have no string in our vocab.
             if token_id not in vocab:
                 logits[token_id] = float("-inf")
                 continue
             token_str = vocab[token_id]
             if not token_str:
-                # Skip special tokens (pad, eos, etc.) that decode to "".
                 logits[token_id] = float("-inf")
                 continue
             if not token_is_allowed(token_str, allowed_next):
@@ -251,8 +220,6 @@ def generate_json_for_prompt(
     return generated_text
 
 
-# CLI Entrypoint
-
 def main() -> None:
     """Entry point: parse CLI arguments, run generation, write output.
 
@@ -276,23 +243,18 @@ def main() -> None:
     )
     parser.add_argument(
         "--functions_definition",
-        type=str,
         default="data/input/functions_definition.json",
     )
     parser.add_argument(
         "--input",
-        type=str,
         default="data/input/function_calling_tests.json",
     )
     parser.add_argument(
         "--output",
-        "-output",
-        type=str,
         default="data/output/function_calling_results.json",
     )
     args = parser.parse_args()
 
-    # Load inputs
     prompts = load_function_calling_tests(args.input)
     functions = load_functions_definition(args.functions_definition)
 

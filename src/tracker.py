@@ -25,14 +25,6 @@ class JSONTracker:
 
         fn_name", "parameters": {"key": value, ...}}
 
-    This class acts as a state machine.  At each step it examines what
-    the model has typed so far and returns the only things it is allowed
-    to type next.  Generation is split into three sequential phases:
-
-    - Phase 1: type the function name.
-    - Phase 2: type the fixed bridge string ``, "parameters": {``.
-    - Phase 3: type each parameter key and value one by one.
-
     Attributes:
         _functions_map: Dictionary mapping each function name to its
             ``FunctionDefinition`` schema.
@@ -42,29 +34,18 @@ class JSONTracker:
         """Initialise the tracker with the set of available functions.
 
         Args:
-            functions: List of function definitions the model is allowed
-                to call.  Each definition contains the function name,
-                description, and parameter schema.
+            functions: List of function definitions
         """
-        # Build a lookup: function name → function schema
         self._functions_map = {f.name: f for f in functions}
 
     def get_allowed_next(self, cur_sequence: str) -> List[str]:
         """Return the list of things the model is allowed to type next.
 
         Examines ``cur_sequence`` (everything generated so far) and
-        routes to the correct phase handler.  An empty return list is
-        the stop signal: the JSON object is complete.
-
-        The JSON fragment the model must produce has three phases:
-
-        - Phase 1 — function name,   e.g. ``fn_add_numbers``
-        - Phase 2 — bridge string,   e.g. ``", "parameters": {``
-        - Phase 3 — parameters,      e.g. ``"a": 2, "b": 3}``
+        routes to the correct phase handler.
 
         Args:
-            cur_sequence: The full string the model has generated so far
-                for this prompt (everything after ``"name": "``).
+            cur_sequence: The full string the model has generated
 
         Returns:
             A list of allowed next strings.  Each entry is either a
@@ -126,9 +107,9 @@ class JSONTracker:
             if fn_name.startswith(typed_so_far):
                 remaining_name = fn_name[len(typed_so_far):]
                 if remaining_name:
-                    valid_next.append(remaining_name)  # still characters left
+                    valid_next.append(remaining_name)
                 else:
-                    valid_next.append('"')             # name done, close it
+                    valid_next.append('"')
         return valid_next
 
     # -------------------------------------------------------------------- #

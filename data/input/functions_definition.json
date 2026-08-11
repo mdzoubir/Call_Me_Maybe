@@ -1,12 +1,33 @@
 [
   {
-    "name": "fn_add_numbers",
+    "name": "fn_add_number",
     "description": "Add two numbers together and return their sum.",
     "parameters": {
       "a": {
         "type": "number"
       },
       "b": {
+        "type": "number"
+      }
+    },
+    "returns": {
+      "type": "number"
+    }
+  },
+  {
+    "name": "fn_add_numbers",
+    "description": "Add more then two numbers together and return their sum.",
+    "parameters": {
+      "a": {
+        "type": "number"
+      },
+      "b": {
+        "type": "number"
+      },
+      "c": {
+        "type": "number"
+      },
+      "d": {
         "type": "number"
       }
     },
@@ -42,9 +63,15 @@
     "name": "fn_set_active",
     "description": "Set the active status of a record.",
     "parameters": {
-      "id": { "type": "number" },
-      "active": { "type": "boolean" }
+      "id": {
+        "type": "number"
+      },
+      "active": {
+        "type": "boolean"
+      }
     },
-    "returns": { "type": "boolean" }
+    "returns": {
+      "type": "boolean"
+    }
   }
 ]

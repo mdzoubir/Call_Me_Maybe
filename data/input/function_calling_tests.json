@@ -1,6 +1,9 @@
 [
   {
-    "prompt": "What is the sum of 2.3 and  3.3?"
+    "prompt": "What is the sum of 2.3333333 and  3.3?"
+  },
+  {
+    "prompt": "What is the sum of 2.3, 2.11, 22 and 33"
   },
   {
     "prompt": "What is the sum of -265 and 345?"
@@ -14,6 +17,10 @@
   {
     "prompt": "Reverse the string 'hello'"
   },
-  { "prompt": "Set record -5 to active true" },
-  { "prompt": "What is the sum of -10 and 4?" }
+  { 
+    "prompt": "Set record -5 to active true"
+  },
+  { 
+    "prompt": "What is the sum of -10 and 4?" 
+  }
 ]

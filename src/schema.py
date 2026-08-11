@@ -78,7 +78,7 @@ def load_function_calling_tests(
                 result.append(FunctionCallingTest(**item))
             except (ValidationError, TypeError) as e:
                 print(
-                    f"[ERROR] Invalid function definition at index {index} "
+                    f"[ERROR] Invalid function calling test at index {index} "
                     f"in {file_path}: {e}",
                     file=sys.stderr,
                 )
