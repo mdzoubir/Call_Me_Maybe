@@ -75,7 +75,7 @@ def build_prompt(
         )
         function_lines.append(f"- {fn.name}({params})")
     prompt = (
-        f"Functions:\n" + "\n".join(function_lines) + "\n\n"
+        "Functions:\n" + "\n".join(function_lines) + "\n\n"
         f"Task: {user_request}\n"
         f'[{{"prompt": "{user_request}", "name": "'
     )

@@ -57,7 +57,6 @@ class JSONTracker:
 
         return []
 
-
     def _handle_name(self, typed_so_far: str) -> List[str]:
         """Return what is still needed to complete a valid function name.
 
@@ -77,7 +76,6 @@ class JSONTracker:
                 else:
                     valid_next.append('"')
         return valid_next
-
 
     def _handle_parameters(
         self, function_name: str, typed_inside_params: str
@@ -118,7 +116,7 @@ class JSONTracker:
                         break
                 if end_of_number == -1:
                     if remaining == "":
-                        return [NUMBER_START_UNLOCK, separator]
+                        return [NUMBER_START_UNLOCK]
                     return [NUMBER_CONT_UNLOCK, separator]
                 remaining = remaining[end_of_number:]
 

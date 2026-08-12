@@ -2,7 +2,9 @@ import re
 import sys
 import json
 from typing import Literal, List
-from pydantic import Field, BaseModel, ValidationError, ConfigDict, field_validator
+from pydantic import (
+    Field, BaseModel, ValidationError, ConfigDict, field_validator
+)
 
 
 class FunctionParameter(BaseModel):
@@ -38,10 +40,14 @@ class FunctionDefinition(BaseModel):
 
     @field_validator('parameters')
     @classmethod
-    def validate_parameter_names(cls, v: dict[str, FunctionParameter]) -> dict[str, FunctionParameter]:
+    def validate_parameter_names(
+        cls, v: dict[str, FunctionParameter]
+    ) -> dict[str, FunctionParameter]:
         for key in v.keys():
             if not re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', key):
-                raise ValueError(f"Invalid parameter name: '{key}'. Must contain only letters, numbers, and underscores.")
+                raise ValueError(
+                    f"Invalid parameter name: '{key}'."
+                    "Must contain only letters, numbers, and underscores.")
         return v
 
 
@@ -60,7 +66,9 @@ class FunctionCallingTest(BaseModel):
     @classmethod
     def check_not_empty(cls, v: str) -> str:
         if not v.strip():
-            raise ValueError("Prompt cannot be empty or contain only whitespace")
+            raise ValueError(
+                "Prompt cannot be empty or contain only whitespace"
+            )
         return v
 
 
