@@ -1,7 +1,8 @@
+import re
 import sys
 import json
 from typing import Literal, List
-from pydantic import BaseModel, ValidationError
+from pydantic import Field, BaseModel, ValidationError, ConfigDict, field_validator
 
 
 class FunctionParameter(BaseModel):
@@ -11,6 +12,7 @@ class FunctionParameter(BaseModel):
         type: The JSON-compatible type of this parameter.  One of
             ``"number"``, ``"string"``, or ``"boolean"``.
     """
+    model_config = ConfigDict(extra='forbid')
 
     type: Literal["number", "string", "boolean"]
 
@@ -27,11 +29,20 @@ class FunctionDefinition(BaseModel):
             ``FunctionParameter`` schema.
         returns: The ``FunctionParameter`` describing the return type.
     """
+    model_config = ConfigDict(extra='forbid')
 
-    name: str
+    name: str = Field(pattern=r'^[a-zA-Z_][a-zA-Z0-9_]*$')
     description: str
     parameters: dict[str, FunctionParameter]
     returns: FunctionParameter
+
+    @field_validator('parameters')
+    @classmethod
+    def validate_parameter_names(cls, v: dict[str, FunctionParameter]) -> dict[str, FunctionParameter]:
+        for key in v.keys():
+            if not re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', key):
+                raise ValueError(f"Invalid parameter name: '{key}'. Must contain only letters, numbers, and underscores.")
+        return v
 
 
 class FunctionCallingTest(BaseModel):
@@ -41,18 +52,22 @@ class FunctionCallingTest(BaseModel):
         prompt: The natural-language instruction the model must respond
             to by producing a structured JSON function call.
     """
+    model_config = ConfigDict(extra='forbid')
 
     prompt: str
+
+    @field_validator('prompt')
+    @classmethod
+    def check_not_empty(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Prompt cannot be empty or contain only whitespace")
+        return v
 
 
 def load_function_calling_tests(
         file_path: str
 ) -> List[FunctionCallingTest]:
     """Load and parse the function-calling test prompts from a JSON file.
-
-    Reads a JSON array of objects, each of which must have at least a
-    ``"prompt"`` key.  Any parsing or validation error is treated as
-    fatal: the program exits immediately with a descriptive message.
 
     Args:
         file_path: Path to the JSON file containing test prompts,
@@ -71,7 +86,12 @@ def load_function_calling_tests(
                 file=sys.stderr
             )
             sys.exit(1)
-
+        if len(data_list) == 0:
+            print(
+                f"[ERROR] JSON array cannot be empty in {file_path}",
+                file=sys.stderr
+            )
+            sys.exit(1)
         result = []
         for index, item in enumerate(data_list):
             try:
@@ -101,11 +121,6 @@ def load_functions_definition(file_path: str) -> List[FunctionDefinition]:
     """
     Load and parse a functions definition JSON file.
 
-    Any error here is treated as fatal: this file defines what the
-    program is capable of doing, so a broken entry means the program
-    exits immediately with a clear message rather than continuing with
-    an incomplete or unpredictable set of functions.
-
     Args:
         file_path: Path to the functions_definition.json file.
 
@@ -124,10 +139,26 @@ def load_functions_definition(file_path: str) -> List[FunctionDefinition]:
             )
             sys.exit(1)
 
+        if len(data_list) == 0:
+            print(
+                f"[ERROR] JSON array cannot be empty in {file_path}",
+                file=sys.stderr
+            )
+            sys.exit(1)
         result = []
+        seen_names = set()
         for index, item in enumerate(data_list):
             try:
-                result.append(FunctionDefinition(**item))
+                func_def = FunctionDefinition(**item)
+                if func_def.name in seen_names:
+                    print(
+                        f"[ERROR] Duplicate function name '{func_def.name}' "
+                        f"found at index {index} in {file_path}",
+                        file=sys.stderr
+                    )
+                    sys.exit(1)
+                seen_names.add(func_def.name)
+                result.append(func_def)
             except (ValidationError, TypeError) as e:
                 print(
                     f"[ERROR] Invalid function definition at index {index} "

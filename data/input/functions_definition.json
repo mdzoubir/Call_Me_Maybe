@@ -73,5 +73,21 @@
     "returns": {
       "type": "boolean"
     }
+  },
+  {
+    "name": "fn_get_current_time",
+    "description": "Get the current system time. Does not require any parameters.",
+    "parameters": {},
+    "returns": {
+      "type": "string"
+    }
+  },
+  {
+    "name": "fn_get_system_status",
+    "description": "Check if the server is currently online and running properly.",
+    "parameters": {},
+    "returns": {
+      "type": "boolean"
+    }
   }
 ]

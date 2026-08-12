@@ -1,6 +1,7 @@
 # Python-generated files
 __pycache__/
 data/output/
+test_cases/
 *.py[oc]
 build/
 dist/

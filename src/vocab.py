@@ -9,13 +9,6 @@ def build_id_to_string(
 ) -> Dict[int, str]:
     """Build a token-ID-to-string lookup using the tokeniser's decode function.
 
-    Reading ``vocab.json`` directly gives raw BPE representations where a
-    leading space is encoded as a special marker character (e.g. ``Ġ``)
-    rather than a real space.  Reversing the file therefore returns the
-    marker, not the actual text, which breaks any string-level grammar check.
-    This function decodes every token ID through the model's own decode
-    function to obtain the real surface string for each token.
-
     Args:
         vocab_path: Absolute or relative path to the tokeniser's
             ``vocab.json`` file.
