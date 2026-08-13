@@ -138,6 +138,7 @@ def generate_json_for_prompt(
         best_token_str = vocab[best_token_id]
         generated_text += best_token_str
         input_token_ids.append(best_token_id)
+        print('{{"prompt": "' + user_request + '", "name": "' + generated_text)
     else:
         print(
             f"[ERROR] Prompt {prompt_index}: hit the {MAX_STEPS}-step limit. "
@@ -221,7 +222,6 @@ def main() -> None:
         os.makedirs(os.path.dirname(args.output), exist_ok=True)
         with open(args.output, "w") as output_file:
             output_file.write(output_content)
-        print(f"Successfully wrote results to {args.output}")
     except Exception as error:
         print(f"Error writing output file: {error}", file=sys.stderr)
 
