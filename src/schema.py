@@ -1,10 +1,36 @@
 import re
 import sys
 import json
-from typing import Literal, List
+from typing import Any, Literal, List
 from pydantic import (
     Field, BaseModel, ValidationError, ConfigDict, field_validator
 )
+
+
+def _reject_duplicate_keys(
+    pairs: List[tuple[str, Any]]
+) -> dict[str, Any]:
+    """``object_pairs_hook`` for ``json.load`` that rejects duplicate keys.
+
+    Python's default JSON parser silently keeps the *last* value when a
+    key appears more than once.  This hook raises instead, catching
+    malformed input files early.
+
+    Args:
+        pairs: Ordered key-value pairs from a single JSON object.
+
+    Returns:
+        A plain ``dict`` built from *pairs*.
+
+    Raises:
+        ValueError: If any key appears more than once.
+    """
+    seen: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in seen:
+            raise ValueError(f"Duplicate key '{key}' in JSON object")
+        seen[key] = value
+    return seen
 
 
 class FunctionParameter(BaseModel):
@@ -38,15 +64,46 @@ class FunctionDefinition(BaseModel):
     parameters: dict[str, FunctionParameter]
     returns: FunctionParameter
 
+    @field_validator('description')
+    @classmethod
+    def check_description_not_empty(cls, v: str) -> str:
+        """Validate that the description is not empty or whitespace only.
+
+        Args:
+            v: The description string to validate.
+
+        Returns:
+            The validated description string.
+
+        Raises:
+            ValueError: If the description is empty or whitespace only.
+        """
+        if not v.strip():
+            raise ValueError(
+                "Description cannot be empty or contain only whitespace"
+            )
+        return v
+
     @field_validator('parameters')
     @classmethod
     def validate_parameter_names(
         cls, v: dict[str, FunctionParameter]
     ) -> dict[str, FunctionParameter]:
+        """Validate that all parameter names are valid identifiers.
+
+        Args:
+            v: A dictionary mapping parameter names to their schemas.
+
+        Returns:
+            The validated dictionary of parameters.
+
+        Raises:
+            ValueError: If any parameter name contains invalid characters.
+        """
         for key in v.keys():
             if not re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', key):
                 raise ValueError(
-                    f"Invalid parameter name: '{key}'."
+                    f"Invalid parameter name: '{key}'. "
                     "Must contain only letters, numbers, and underscores.")
         return v
 
@@ -65,6 +122,17 @@ class FunctionCallingTest(BaseModel):
     @field_validator('prompt')
     @classmethod
     def check_not_empty(cls, v: str) -> str:
+        """Validate that the prompt is not empty or whitespace only.
+
+        Args:
+            v: The prompt string to validate.
+
+        Returns:
+            The validated prompt string.
+
+        Raises:
+            ValueError: If the prompt is empty or whitespace only.
+        """
         if not v.strip():
             raise ValueError(
                 "Prompt cannot be empty or contain only whitespace"
@@ -87,7 +155,9 @@ def load_function_calling_tests(
     """
     try:
         with open(file_path, 'r') as f:
-            data_list = json.load(f)
+            data_list = json.load(
+                f, object_pairs_hook=_reject_duplicate_keys
+            )
         if not isinstance(data_list, list):
             print(
                 f"[ERROR] Expected a JSON array in {file_path}",
@@ -138,7 +208,9 @@ def load_functions_definition(file_path: str) -> List[FunctionDefinition]:
     """
     try:
         with open(file_path, 'r') as f:
-            data_list = json.load(f)
+            data_list = json.load(
+                f, object_pairs_hook=_reject_duplicate_keys
+            )
 
         if not isinstance(data_list, list):
             print(

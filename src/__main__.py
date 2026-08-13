@@ -61,9 +61,11 @@ def build_prompt(
     user_request: str, functions: List[FunctionDefinition]
 ) -> str:
     """Build the minimal prompt fed to the language model.
+
     Args:
         user_request: The natural-language instruction from the user.
         functions: Available function definitions.
+
     Returns:
         The complete prompt string ready to be tokenised.
     """
