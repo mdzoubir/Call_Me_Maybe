@@ -178,12 +178,16 @@ def main() -> None:
         "--output",
         default="data/output/function_calling_results.json",
     )
+    parser.add_argument(
+        "--model",
+        default="Qwen/Qwen3-0.6B"
+    )
     args = parser.parse_args()
 
     prompts = load_function_calling_tests(args.input)
     functions = load_functions_definition(args.functions_definition)
 
-    model = Small_LLM_Model()
+    model = Small_LLM_Model(model_name=args.model)
     vocab = build_id_to_string(model.get_path_to_vocab_file(), model.decode)
 
     tracker = JSONTracker(functions)
