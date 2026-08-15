@@ -1,93 +1,30 @@
 [
   {
-    "name": "fn_add_number",
-    "description": "Add two numbers together and return their sum.",
-    "parameters": {
-      "a": {
-        "type": "number"
-      },
-      "b": {
-        "type": "number"
-      }
-    },
-    "returns": {
-      "type": "number"
-    }
-  },
-  {
     "name": "fn_add_numbers",
-    "description": "Add more then two numbers together and return their sum.",
+    "description": "Calculates the sum of two numbers.",
     "parameters": {
-      "a": {
-        "type": "number"
-      },
-      "b": {
-        "type": "number"
-      },
-      "c": {
-        "type": "number"
-      },
-      "d": {
-        "type": "number"
-      }
+      "a": { "type": "number" },
+      "b": { "type": "number" }
     },
-    "returns": {
-      "type": "number"
-    }
+    "returns": { "type": "number" }
   },
   {
-    "name": "fn_greet",
-    "description": "Generate a greeting message for a person by name.",
+    "name": "fn_greet_user",
+    "description": "Generates a greeting message for a specific user.",
     "parameters": {
-      "name": {
-        "type": "string"
-      }
+      "name": { "type": "string" },
+      "greeting_word": { "type": "string" }
     },
-    "returns": {
-      "type": "string"
-    }
+    "returns": { "type": "string" }
   },
   {
-    "name": "fn_reverse_string",
-    "description": "Reverse a string and return the reversed result.",
+    "name": "fn_set_account_status",
+    "description": "Updates the active status of a user account in the database and logs a reason.",
     "parameters": {
-      "s": {
-        "type": "string"
-      }
+      "account_id": { "type": "number" },
+      "is_active": { "type": "boolean" },
+      "reason": { "type": "string" }
     },
-    "returns": {
-      "type": "string"
-    }
-  },
-  {
-    "name": "fn_set_active",
-    "description": "Set the active status of a record.",
-    "parameters": {
-      "id": {
-        "type": "number"
-      },
-      "active": {
-        "type": "boolean"
-      }
-    },
-    "returns": {
-      "type": "boolean"
-    }
-  },
-  {
-    "name": "fn_get_current_time",
-    "description": "Get the current system time. Does not require any parameters.",
-    "parameters": {},
-    "returns": {
-      "type": "string"
-    }
-  },
-  {
-    "name": "fn_get_system_status",
-    "description": "Check if the server is currently online and running properly.",
-    "parameters": {},
-    "returns": {
-      "type": "boolean"
-    }
+    "returns": { "type": "boolean" }
   }
 ]

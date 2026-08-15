@@ -1,5 +1,23 @@
 [
   {
-    "prompt": "What is the sum of +2.3333333 and  3.3?"
+    "prompt": "Add 2 and 3."
+  },
+  {
+    "prompt": "I need you to combine 50 and 75."
+  },
+  {
+    "prompt": "Calculate the sum of -500.75 and 42.1"
+  },
+  {
+    "prompt": "Say 'Welcome' to Alice."
+  },
+  {
+    "prompt": "Greet Bob, but use an empty string for the greeting word."
+  },
+  {
+    "prompt": "Set account number 9999999999 to inactive because they requested account deletion."
+  },
+  {
+    "prompt": "Turn it on for user 123, no reason given."
   }
 ]

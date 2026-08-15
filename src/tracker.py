@@ -108,7 +108,7 @@ class JSONTracker:
                 return []
 
             remaining = remaining[len(expected_key):]
-            if param_info.type == "number":
+            if param_info.type in ("number", "integer", "float"):
                 end_of_number = -1
                 for pos, char in enumerate(remaining):
                     if char in ",}":

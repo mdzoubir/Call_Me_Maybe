@@ -12,7 +12,6 @@ from src.schema import (
     FunctionDefinition, load_functions_definition, load_function_calling_tests
 )
 
-MAX_STEPS = 300
 VALID_NUM_START = set(" 0123456789.-+")
 VALID_NUM_CONT = set(" 0123456789.")
 
@@ -91,7 +90,7 @@ def generate_json_for_prompt(
     user_request: str,
     functions: List[FunctionDefinition],
     prompt_index: int,
-) -> str | None:
+) -> str:
     """Run the constrained decoding loop for a single user request.
 
     Args:
@@ -106,16 +105,13 @@ def generate_json_for_prompt(
             used only for error messages.
 
     Returns:
-        The generated JSON fragment (the part after ``"name": "``) on
-        success.
-        Returns ``None`` if generation failed (dead grammar state or
-        step budget exceeded); the error is printed to ``stderr``.
+        The generated JSON fragment (the part after ``"name": "``)
     """
     full_prompt = build_prompt(user_request, functions)
     input_token_ids = (model.encode(full_prompt)[0]).tolist()
     generated_text = ""
 
-    for _ in range(MAX_STEPS):
+    while True:
         logits = model.get_logits_from_input_ids(input_token_ids)
         allowed_next = tracker.get_allowed_next(generated_text)
 
@@ -138,14 +134,7 @@ def generate_json_for_prompt(
         best_token_str = vocab[best_token_id]
         generated_text += best_token_str
         input_token_ids.append(best_token_id)
-        print('{{"prompt": "' + user_request + '", "name": "' + generated_text)
-    else:
-        print(
-            f"[ERROR] Prompt {prompt_index}: hit the {MAX_STEPS}-step limit. "
-            f"Skipping.",
-            file=sys.stderr,
-        )
-        return None
+        print('{"prompt": "' + user_request + '", "name": "' + generated_text)
 
     return generated_text
 
@@ -159,8 +148,9 @@ def main() -> None:
             ``data/input/functions_definition.json``).
         --input: Path to the JSON file containing test prompts (default:
             ``data/input/function_calling_tests.json``).
-        --output / -output: Path for the output JSON file (default:
+        --output: Path for the output JSON file (default:
             ``data/output/function_calling_results.json``).
+        --model: Name of the model choosen
     """
 
     parser = argparse.ArgumentParser(
@@ -204,13 +194,11 @@ def main() -> None:
             prompt_index=index,
         )
 
-        if generated_fragment is None:
-            continue
-
         raw_candidate = (
             '{"prompt": ' + json.dumps(prompt_entry.prompt)
             + ', "name": "' + generated_fragment
         )
+
         try:
             parsed_object = json.loads(raw_candidate)
         except json.JSONDecodeError as error:

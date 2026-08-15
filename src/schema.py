@@ -10,8 +10,7 @@ from pydantic import (
 def _reject_duplicate_keys(
     pairs: List[tuple[str, Any]]
 ) -> dict[str, Any]:
-    """``object_pairs_hook`` for ``json.load`` that rejects duplicate keys.
-
+    """
     Python's default JSON parser silently keeps the *last* value when a
     key appears more than once.  This hook raises instead, catching
     malformed input files early.
@@ -42,7 +41,7 @@ class FunctionParameter(BaseModel):
     """
     model_config = ConfigDict(extra='forbid')
 
-    type: Literal["number", "string", "boolean"]
+    type: Literal["number", "string", "boolean", "integer"]
 
 
 class FunctionDefinition(BaseModel):
@@ -146,12 +145,10 @@ def load_function_calling_tests(
     """Load and parse the function-calling test prompts from a JSON file.
 
     Args:
-        file_path: Path to the JSON file containing test prompts,
-            e.g. ``"data/input/function_calling_tests.json"``.
+        file_path: Path to the JSON file containing test prompts
 
     Returns:
-        A list of ``FunctionCallingTest`` objects.  Does not return on
-        failure — exits the program instead.
+        A list of ``FunctionCallingTest``, exits the program instead.
     """
     try:
         with open(file_path, 'r') as f:
@@ -203,8 +200,7 @@ def load_functions_definition(file_path: str) -> List[FunctionDefinition]:
         file_path: Path to the functions_definition.json file.
 
     Returns:
-        A list of FunctionDefinition objects. Does not return on
-        failure — exits the program instead.
+        A list of FunctionDefinition objects. exits the program instead.
     """
     try:
         with open(file_path, 'r') as f:
