@@ -2,6 +2,7 @@
 __pycache__/
 data/output/
 test_cases/
+moulinette/
 *.py[oc]
 build/
 dist/

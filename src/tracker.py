@@ -99,9 +99,9 @@ class JSONTracker:
 
         for index, (param_name, param_info) in enumerate(param_list):
             is_last = (index == len(param_list) - 1)
-            separator = "}" if is_last else ","
+            separator = "}" if is_last else ", "
 
-            expected_key = f'"{param_name}":'
+            expected_key = f'"{param_name}": '
             if not remaining.startswith(expected_key):
                 if expected_key.startswith(remaining):
                     return [expected_key[len(remaining):]]
@@ -137,15 +137,23 @@ class JSONTracker:
                 if not remaining.startswith('"'):
                     return ['"']
                 closing_quote = remaining.find('"', 1)
+                
                 if closing_quote == -1:
-                    return [STRING_UNLOCK]
+                    # WE ARE INSIDE THE STRING
+                    # Unlock the string contents, but also explicitly allow the model 
+                    # to use multi-character closing tokens to prevent infinite loops.
+                    if is_last:
+                        return [STRING_UNLOCK, '"}', '"} ', '"}}']
+                    else:
+                        return [STRING_UNLOCK, '",', '", ']
+                        
                 remaining = remaining[closing_quote + 1:]
 
             if not remaining.startswith(separator):
-                if remaining == "":
-                    return [separator]
+                if separator.startswith(remaining):
+                    return [separator[len(remaining):]]
                 return []
-            remaining = remaining[1:]
+            remaining = remaining[len(separator):]
 
         expected_close = "}}" if not param_list else "}"
 
