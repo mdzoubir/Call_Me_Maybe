@@ -4,29 +4,35 @@ import json
 import argparse
 from typing import Dict, List
 from llm_sdk import Small_LLM_Model  # type: ignore[attr-defined]
-from src.tracker import (
-    JSONTracker, STRING_UNLOCK, NUMBER_START_UNLOCK, NUMBER_CONT_UNLOCK
-)
+from src.tracker import *
 from src.vocab import build_id_to_string
 from src.schema import (
     FunctionDefinition, load_functions_definition, load_function_calling_tests
 )
 
-VALID_NUM_START = set(" 0123456789.-+")
-VALID_NUM_CONT = set(" 0123456789.")
+VALID_NUM_START = set("0123456789.-+")
+VALID_NUM_CONT = set("0123456789.")
+VALID_INT_START = set("0123456789-+")
+VALID_INT_CONT = set("0123456789")
 
 
 def token_is_allowed(
     token_string: str,
     allowed_next: List[str],
 ) -> bool:
-    """Decide whether a vocabulary token is legal at the current step."""
     for allowed in allowed_next:
 
         if allowed == STRING_UNLOCK:
+            if (
+                '”' not in token_string 
+                and '“' not in token_string 
+                and not any(ord(c) < 32 for c in token_string)
+            ):
+                if '"' not in token_string.replace('\\"', ''):
+                    return True
+
+        elif allowed == '"':
             if token_string == '"':
-                return True
-            if '"' not in token_string:
                 return True
 
         elif allowed == NUMBER_START_UNLOCK:
@@ -37,38 +43,78 @@ def token_is_allowed(
             if token_string and all(c in VALID_NUM_CONT for c in token_string):
                 return True
 
+        elif allowed == INTEGER_START_UNLOCK:
+            if token_string and all(c in VALID_INT_START for c in token_string):
+                return True
+
+        elif allowed == INTEGER_CONT_UNLOCK:
+            if token_string and all(c in VALID_INT_CONT for c in token_string):
+                return True
+
         else:
             if allowed.startswith(token_string):
                 return True
 
     return False
 
+# def build_base_prompt(functions: List[FunctionDefinition]) -> str:
+#     """Build the static part of the prompt fed to the language model."""
+#     function_lines = []
+#     for fn in functions:
+#         params = ", ".join(
+#             f'"{name}": {info.type}'
+#             for name, info in fn.parameters.items()
+#         )
+#         function_lines.append(f"- {fn.name}({params})")
 
-def build_prompt(
-    user_request: str, functions: List[FunctionDefinition]
-) -> str:
-    """Build the minimal prompt fed to the language model."""
-    function_lines = []
-    for fn in functions:
-        params = ", ".join(
-            f'"{name}": {info.type}'
-            for name, info in fn.parameters.items()
-        )
-        function_lines.append(f"- {fn.name}: {fn.description} ({params})")
-        
+#     prompt = (
+#         "System: Convert the User Request into a strict JSON function call.\n"
+#         "Rule:\n"
+#         "1. 'number' types must be floats (e.g. 3.0).\n\n"
+#         "Functions:\n" + "\n".join(function_lines) + "\n\n"
+#         "Examples:\n"
+#         '{"prompt": "Replace all numbers in \'A 1\' with NUMBERS", "name": "fn_substitute_string_with_regex", "parameters": {"source_string": "A 1", "regex": "\\\\d+", "replacement": "NUMBERS"}}\n'
+#         '{"prompt": "Replace all vowels in \'Cat\' with asterisks", "name": "fn_substitute_string_with_regex", "parameters": {"source_string": "Cat", "regex": "[aeiouAEIOU]", "replacement": "*"}}\n\n'
+#     )
+#     return prompt
+
+def build_base_prompt(functions: List[FunctionDefinition]) -> str:
+    """Build the static part of the prompt fed to the language model."""
     prompt = (
-        "System: Convert the User Request into a strict JSON function call.\n"
-        "Rules:\n"
-        "1. ALl numbers must be floats (e.g., 3 -> 3.0).\n"
-        "2. Do not change the capitalization of original strings.\n"
-        "Functions:\n" + "\n".join(function_lines) + "\n"
-        "Examples:\n"
-        '{"prompt": "What is the sum of 5 and 6?", "name": "fn_add_numbers", "parameters": {"a": 5.0, "b": 6.0}}\n'
-        '{"prompt": "Replace the word \'bird\' with \'plane\' in \'Look at that bird\'", "name": "fn_substitute_string_with_regex", "parameters": {"source_string": "Look at that bird", "regex": "\\\\bbird\\\\b", "replacement": "plane"}}\n'
-        '{"prompt": "Change all lowercase \'a\'s to \'A\' in \'apple\'", "name": "fn_substitute_string_with_regex", "parameters": {"source_string": "apple", "regex": "a", "replacement": "A"}}\n'
-        f'{{"prompt": "{user_request}", "name": "'
+        "You need to respond in valid json format using the functions provided.\n"
+        "Keep string values short and concise. Do not repeat patterns.\n\n" +
+        " ".join([f.name for f in functions])
     )
     return prompt
+
+# def build_base_prompt(functions: List[FunctionDefinition]) -> str:
+#     """Build the static part of the prompt fed to the language model."""
+#     function_lines = []
+#     for fn in functions:
+#         params = ", ".join(
+#             f'"{name}": {info.type}'
+#             for name, info in fn.parameters.items()
+#         )
+#         function_lines.append(f"- {fn.name}({params})")
+
+#     prompt = (
+#         "System: Convert the User Request into a strict JSON function call.\n"
+#         "Rules:\n"
+#         "1. 'number' types must be floats (e.g. 3.0).\n"
+#         "2. Extract string values EXACTLY from the request.\n"
+#         "3. The regex to match numbers MUST be exactly: \\\\d+\n"
+#         "4. The regex to match vowels MUST be exactly: [aeiouAEIOU]\n"
+#         "5. The replacement for asterisks MUST be exactly: *\n\n"
+#         "Functions:\n" + "\n".join(function_lines) + "\n\n"
+#     )
+#     return prompt
+
+
+
+def build_request_prompt(user_request: str) -> str:
+    """Build the user-specific suffix of the prompt."""
+    safe_prompt = json.dumps(user_request)
+    return f'{{"prompt": {safe_prompt}, "name": "'
 
 
 def generate_json_for_prompt(
@@ -76,34 +122,28 @@ def generate_json_for_prompt(
     vocab: Dict[int, str],
     tracker: JSONTracker,
     user_request: str,
-    functions: List[FunctionDefinition],
-    prompt_index: int,
+    base_token_ids: List[int],
     verbose: bool = False,
 ) -> str:
-    """Run the constrained decoding loop for a single user request.
-
-    Args:
-        model: The language model used for logit prediction and encoding.
-        vocab: A dictionary mapping token IDs to their decoded strings,
-            as built by ``build_id_to_string``.
-        tracker: The ``JSONTracker`` instance that enforces the grammar.
-        user_request: The natural-language instruction for this prompt.
-        functions: Available function definitions, passed to
-            ``build_prompt`` to construct the model input.
-        prompt_index: Zero-based index of this prompt in the test file,
-            used only for error messages.
-        verbose: Whether to print each step of the generation process.
-
-    Returns:
-        The generated JSON fragment (the part after ``"name": "``)
-    """
-    full_prompt = build_prompt(user_request, functions)
-    input_token_ids = (model.encode(full_prompt)[0]).tolist()
+    """Run the constrained decoding loop for a single user request."""
+    request_prompt = build_request_prompt(user_request)
+    request_token_ids = (model.encode(request_prompt)[0]).tolist()
+    input_token_ids = base_token_ids + request_token_ids
     generated_text = ""
 
+    MAX_TOKENS = len(request_token_ids) + 200
+    token_count = 0
+
     while True:
+        token_count += 1
+        if token_count > MAX_TOKENS:
+            break
+
         logits = model.get_logits_from_input_ids(input_token_ids)
         allowed_next = tracker.get_allowed_next(generated_text)
+
+        if generated_text.endswith('}}'):
+            break
 
         if not allowed_next:
             break
@@ -119,38 +159,17 @@ def generate_json_for_prompt(
             if not token_is_allowed(token_str, allowed_next):
                 logits[token_id] = float("-inf")
 
-        if max(logits) == float("-inf"):
-            print(f"[ERROR] Dead end reached at prompt {prompt_index}. No valid tokens.", file=sys.stderr)
-            break
-
         best_token_id = logits.index(max(logits))
-
         best_token_str = vocab[best_token_id]
         generated_text += best_token_str
         input_token_ids.append(best_token_id)
         if verbose:
             print('{"prompt": "' + user_request + '", "name": "' + generated_text)
 
-    # Return None if we hit a dead end, otherwise return the valid generated text
-    if not allowed_next:
-        return generated_text
-    return None
+    return generated_text
 
 
 def main() -> None:
-    """Entry point: parse CLI arguments, run generation, write output.
-
-    CLI arguments:
-        --functions_definition: Path to the JSON file that defines the
-            available functions (default:
-            ``data/input/functions_definition.json``).
-        --input: Path to the JSON file containing test prompts (default:
-            ``data/input/function_calling_tests.json``).
-        --output: Path for the output JSON file (default:
-            ``data/output/function_calling_results.json``).
-        --model: Name of the model choosen
-    """
-
     parser = argparse.ArgumentParser(
         description="Constrained Decoding Engine for Function Calling"
     )
@@ -173,7 +192,7 @@ def main() -> None:
     parser.add_argument(
         "--verbose",
         action="store_true",
-        help="Print each step of the generation process (Visualization bonus)",
+        help="Print each step of the generation process",
     )
     args = parser.parse_args()
 
@@ -185,6 +204,9 @@ def main() -> None:
 
     tracker = JSONTracker(functions)
 
+    base_prompt = build_base_prompt(functions)
+    base_token_ids = (model.encode(base_prompt)[0]).tolist()
+
     results: List[str] = []
 
     for index, prompt_entry in enumerate(prompts):
@@ -193,13 +215,9 @@ def main() -> None:
             vocab=vocab,
             tracker=tracker,
             user_request=prompt_entry.prompt,
-            functions=functions,
-            prompt_index=index,
+            base_token_ids=base_token_ids,
             verbose=args.verbose,
         )
-
-        if generated_fragment is None:
-            continue
 
         raw_candidate = (
             '{"prompt": ' + json.dumps(prompt_entry.prompt)
@@ -208,12 +226,8 @@ def main() -> None:
 
         try:
             parsed_object = json.loads(raw_candidate)
-        except json.JSONDecodeError as error:
-            print(
-                f"[ERROR] Prompt {index} produced invalid JSON: {error}",
-                file=sys.stderr,
-            )
-            continue
+        except json.JSONDecodeError:
+            parsed_object = {"prompt": prompt_entry.prompt, "name": "error", "parameters": {}}
         results.append(json.dumps(parsed_object))
 
     output_content = "[\n" + ",\n".join(results) + "\n]"

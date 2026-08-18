@@ -4,43 +4,21 @@ from src.schema import FunctionDefinition
 STRING_UNLOCK = ""
 NUMBER_START_UNLOCK = "NUM_START"
 NUMBER_CONT_UNLOCK = "NUM_CONT"
+INTEGER_START_UNLOCK = "INT_START"
+INTEGER_CONT_UNLOCK = "INT_CONT"
 
 
 class JSONTracker:
-    """Tracks the generation state and enforces the JSON output grammar.
-
-    The model must produce a JSON fragment with this exact structure::
-
-        fn_name", "parameters": {"key": value, ...}}
-
-    Attributes:
-        _functions_map: Dictionary mapping each function name to its
-            ``FunctionDefinition`` schema.
-    """
+    """Tracks the generation state and enforces the JSON output grammar."""
 
     def __init__(self, functions: List[FunctionDefinition]) -> None:
-        """Initialise the tracker with the set of available functions.
-
-        Args:
-            functions: List of function definitions
-        """
         self._functions_map = {f.name: f for f in functions}
 
     def get_allowed_next(self, cur_sequence: str) -> List[str]:
-        """Return the list of things the model is allowed to type next.
-
-        Args:
-            cur_sequence: The full string the model has generated
-
-        Returns:
-            A list of allowed next strings.
-        """
-
         if '"' not in cur_sequence:
             return self._handle_name(cur_sequence)
 
         function_name, after_closing_quote = cur_sequence.split('"', 1)
-
         bridge = ', "parameters": {'
 
         bridge_is_not_done = (
@@ -48,8 +26,7 @@ class JSONTracker:
             and bridge.startswith(after_closing_quote)
         )
         if bridge_is_not_done:
-            still_needed = bridge[len(after_closing_quote):]
-            return [still_needed]
+            return [bridge[len(after_closing_quote):]]
 
         text_inside_params = after_closing_quote[len(bridge):]
         if function_name in self._functions_map:
@@ -58,15 +35,6 @@ class JSONTracker:
         return []
 
     def _handle_name(self, typed_so_far: str) -> List[str]:
-        """Return what is still needed to complete a valid function name.
-
-        Args:
-            typed_so_far: Characters the model has generated so far
-                for the function name (before the closing quote).
-
-        Returns:
-            A list of string suffixes the model must type next.
-        """
         valid_next: List[str] = []
         for fn_name in self._functions_map:
             if fn_name.startswith(typed_so_far):
@@ -80,19 +48,6 @@ class JSONTracker:
     def _handle_parameters(
         self, function_name: str, typed_inside_params: str
     ) -> List[str]:
-        """Return what is allowed next inside the parameters block.
-
-        Args:
-            function_name: Name of the function whose schema is used to
-                validate the parameters.
-            typed_inside_params: The portion of the generated text that
-                comes after the bridge string ``", "parameters": {``.
-
-        Returns:
-            A list of allowed next strings (same contract as
-            ``get_allowed_next``).  Returns ``[]`` when all parameters
-            and the final closing brace have been consumed.
-        """
         func_schema = self._functions_map[function_name]
         param_list = list(func_schema.parameters.items())
         remaining = typed_inside_params
@@ -109,6 +64,14 @@ class JSONTracker:
 
             remaining = remaining[len(expected_key):]
             if param_info.type in ("number", "integer", "float"):
+                is_integer = (param_info.type == "integer")
+                start_unlock = INTEGER_START_UNLOCK if is_integer else NUMBER_START_UNLOCK
+                cont_unlock = INTEGER_CONT_UNLOCK if is_integer else NUMBER_CONT_UNLOCK
+
+                # SAFETY CAP: If the number string is getting suspiciously long, force it to close!
+                if len(remaining) > 20:
+                    return [separator]
+
                 end_of_number = -1
                 for pos, char in enumerate(remaining):
                     if char in ",}":
@@ -116,8 +79,14 @@ class JSONTracker:
                         break
                 if end_of_number == -1:
                     if remaining == "":
-                        return [NUMBER_START_UNLOCK]
-                    return [NUMBER_CONT_UNLOCK, separator]
+                        return [start_unlock]
+                    
+                    last_char = remaining[-1]
+                    if last_char in "-+eE.":
+                        return [cont_unlock] 
+                    if not is_integer and '.' not in remaining:
+                        return [cont_unlock, "."] # Force it to be able to type a decimal point
+                    return [cont_unlock, separator]
                 remaining = remaining[end_of_number:]
 
             elif param_info.type == "boolean":
@@ -136,16 +105,30 @@ class JSONTracker:
             elif param_info.type == "string":
                 if not remaining.startswith('"'):
                     return ['"']
-                closing_quote = remaining.find('"', 1)
+                closing_quote = -1
+                escaped = False
+                for i in range(1, len(remaining)):
+                    if escaped:
+                        escaped = False
+                    elif remaining[i] == '\\':
+                        escaped = True
+                    elif remaining[i] == '"':
+                        closing_quote = i
+                        break
                 
                 if closing_quote == -1:
-                    # WE ARE INSIDE THE STRING
-                    # Unlock the string contents, but also explicitly allow the model 
-                    # to use multi-character closing tokens to prevent infinite loops.
+                    # MAX LENGTH ENFORCEMENT to prevent infinite repetitions
+                    MAX_ARG_LENGTH = 60
+                    if len(remaining[1:]) >= MAX_ARG_LENGTH:
+                        if is_last:
+                            return ['"}', '"} ', '"}}']
+                        else:
+                            return ['",', '", ']
+
                     if is_last:
-                        return [STRING_UNLOCK, '"}', '"} ', '"}}']
+                        return [STRING_UNLOCK, '"', '"}', '"} ', '"}}']
                     else:
-                        return [STRING_UNLOCK, '",', '", ']
+                        return [STRING_UNLOCK, '"', '",', '", ']
                         
                 remaining = remaining[closing_quote + 1:]
 
