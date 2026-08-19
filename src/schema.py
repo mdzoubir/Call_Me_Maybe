@@ -16,10 +16,11 @@ def _reject_duplicate_keys(
     malformed input files early.
 
     Args:
-        pairs: Ordered key-value pairs from a single JSON object.
+        pairs (List[tuple[str, Any]]): Ordered key-value pairs from a
+            single JSON object.
 
     Returns:
-        A plain ``dict`` built from *pairs*.
+        dict[str, Any]: A plain ``dict`` built from *pairs*.
 
     Raises:
         ValueError: If any key appears more than once.
@@ -145,10 +146,10 @@ def load_function_calling_tests(
     """Load and parse the function-calling test prompts from a JSON file.
 
     Args:
-        file_path: Path to the JSON file containing test prompts
+        file_path (str): Path to the JSON file containing test prompts.
 
     Returns:
-        A list of ``FunctionCallingTest``, exits the program instead.
+        List[FunctionCallingTest]: A list of ``FunctionCallingTest`` objects.
     """
     try:
         with open(file_path, 'r') as f:
@@ -193,14 +194,13 @@ def load_function_calling_tests(
 
 
 def load_functions_definition(file_path: str) -> List[FunctionDefinition]:
-    """
-    Load and parse a functions definition JSON file.
+    """Load and parse a functions definition JSON file.
 
     Args:
-        file_path: Path to the functions_definition.json file.
+        file_path (str): Path to the functions_definition.json file.
 
     Returns:
-        A list of FunctionDefinition objects. exits the program instead.
+        List[FunctionDefinition]: A list of FunctionDefinition objects.
     """
     try:
         with open(file_path, 'r') as f:

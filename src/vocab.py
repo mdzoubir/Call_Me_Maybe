@@ -10,15 +10,15 @@ def build_id_to_string(
     """Build a token-ID-to-string lookup using the tokeniser's decode function.
 
     Args:
-        vocab_path: Absolute or relative path to the tokeniser's
+        vocab_path (str): Absolute or relative path to the tokeniser's
             ``vocab.json`` file.
-        decode_fn: A callable that maps a list of one token ID to its
-            decoded string, e.g. ``model.decode``.
+        decode_fn (Callable[[List[int]], str]): A callable that maps a list
+            of one token ID to its decoded string, e.g. ``model.decode``.
 
     Returns:
-        A ``dict`` mapping each token ID (``int``) to its decoded text
-        (``str``).  Token IDs that are not present in the vocabulary are
-        excluded.  The dict covers IDs ``0`` through ``max_id`` inclusive.
+        Dict[int, str]: A dictionary mapping each token ID to its decoded text.
+        Token IDs that are not present in the vocabulary are excluded.
+        The dict covers IDs ``0`` through ``max_id`` inclusive.
     """
     try:
         with open(vocab_path, 'r') as f:
