@@ -1,3 +1,8 @@
+"""Data schema definitions and validation logic.
+
+This module provides Pydantic models for functions and tests, guaranteeing
+that incoming data adheres strictly to the required project formats.
+"""
 import re
 import sys
 import json

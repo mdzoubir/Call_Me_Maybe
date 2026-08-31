@@ -1,3 +1,8 @@
+"""JSON generation tracker and logit masking rules.
+
+This module provides the JSONTracker class, which enforces JSON structural
+grammar and schema-aware type constraints during text generation.
+"""
 from typing import List
 from src.schema import FunctionDefinition
 
@@ -71,13 +76,13 @@ class JSONTracker:
         return valid_next
 
     def _handle_parameters(
-        self, function_name: str, typed_inside_params: str
+        self, function_name: str, remaining: str
     ) -> List[str]:
         """Handle the generation of function parameters based on the schema.
 
         Args:
             function_name (str): The name of the function being called.
-            typed_inside_params (str): The characters typed inside the
+            remaining (str): The characters typed inside the
                 parameters dictionary so far.
 
         Returns:
@@ -86,7 +91,6 @@ class JSONTracker:
         """
         func_schema = self._functions_map[function_name]
         param_list = list(func_schema.parameters.items())
-        remaining = typed_inside_params
 
         for index, (param_name, param_info) in enumerate(param_list):
             is_last = (index == len(param_list) - 1)
@@ -100,7 +104,7 @@ class JSONTracker:
 
             remaining = remaining[len(expected_key):]
 
-            if param_info.type in ("number", "integer", "float"):
+            if param_info.type in ("number", "integer"):
                 is_integer = (param_info.type == "integer")
                 start_unlock = (
                     INTEGER_START_UNLOCK if is_integer else NUMBER_START_UNLOCK
@@ -115,19 +119,12 @@ class JSONTracker:
                         end_of_number = pos
                         break
                 if end_of_number == -1:
-                    MAX_ARG_LENGTH = 60
-                    if len(remaining) >= MAX_ARG_LENGTH:
-                        if is_last:
-                            return ["}"]
-                        else:
-                            return [separator]
+                    if len(remaining) >= 60:
+                        return [separator]
 
                     if remaining == "":
                         return [start_unlock]
 
-                    last_char = remaining[-1]
-                    if last_char in "-+eE.":
-                        return [cont_unlock]
                     if not is_integer and '.' not in remaining:
                         # Force it to be able to type a decimal point
                         return [cont_unlock, "."]
@@ -162,17 +159,16 @@ class JSONTracker:
                         break
 
                 if closing_quote == -1:
-                    MAX_ARG_LENGTH = 60
-                    if len(remaining) >= MAX_ARG_LENGTH:
+                    if len(remaining) >= 60:
                         if is_last:
-                            return ['"}', '"} ', '"}}']
+                            return ['"}']
                         else:
-                            return ['",', '", ']
+                            return ['",']
 
                     if is_last:
-                        return [STRING_UNLOCK, '"', '"}', '"} ', '"}}']
+                        return [STRING_UNLOCK, '"', '"}']
                     else:
-                        return [STRING_UNLOCK, '"', '",', '", ']
+                        return [STRING_UNLOCK, '"', '",']
 
                 remaining = remaining[closing_quote + 1:]
 

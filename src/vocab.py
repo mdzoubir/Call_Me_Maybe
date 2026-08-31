@@ -1,3 +1,8 @@
+"""Vocabulary building utilities.
+
+This module constructs a reverse lookup dictionary from token IDs to strings,
+which is used by the constrained decoding loop to evaluate candidate tokens.
+"""
 import sys
 import json
 from typing import Callable, Dict, List
