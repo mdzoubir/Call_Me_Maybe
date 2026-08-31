@@ -41,42 +41,32 @@ def token_is_allowed(
     for allowed in allowed_next:
 
         if allowed == STRING_UNLOCK:
-            if (
-                " *" in token_string
-                or "**" in token_string
-            ):
-                continue
+            unescaped_quote_idx = -1
+            escaped = False
+            for i, char in enumerate(token_string):
+                if escaped:
+                    escaped = False
+                elif char == '\\':
+                    escaped = True
+                elif char == '"':
+                    unescaped_quote_idx = i
+                    break
 
-            if (
-                '”' not in token_string
-                and '“' not in token_string
-            ):
-                unescaped_quote_idx = -1
-                escaped = False
-                for i, char in enumerate(token_string):
-                    if escaped:
-                        escaped = False
-                    elif char == '\\':
-                        escaped = True
-                    elif char == '"':
-                        unescaped_quote_idx = i
-                        break
+            if unescaped_quote_idx == -1:
+                return True
 
-                if unescaped_quote_idx == -1:
+            suffix = token_string[unescaped_quote_idx:]
+            for other in allowed_next:
+                if (
+                    other == STRING_UNLOCK
+                    or other.startswith("NUM_")
+                    or other.startswith("INT_")
+                ):
+                    continue
+                if other == '"' and suffix == '"':
                     return True
-
-                suffix = token_string[unescaped_quote_idx:]
-                for other in allowed_next:
-                    if (
-                        other == STRING_UNLOCK
-                        or other.startswith("NUM_")
-                        or other.startswith("INT_")
-                    ):
-                        continue
-                    if other == '"' and suffix == '"':
-                        return True
-                    if other.startswith(suffix):
-                        return True
+                if other.startswith(suffix):
+                    return True
 
         elif allowed == '"':
             if token_string == '"':
