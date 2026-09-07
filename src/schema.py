@@ -91,10 +91,10 @@ class FunctionDefinition(BaseModel):
 
     @field_validator('parameters')
     @classmethod
-    def validate_parameter_names(
+    def validate_parameters(
         cls, v: dict[str, FunctionParameter]
     ) -> dict[str, FunctionParameter]:
-        """Validate that all parameter names are valid identifiers.
+        """Validate that parameters is non-empty and all names are valid.
 
         Args:
             v: A dictionary mapping parameter names to their schemas.
@@ -103,13 +103,16 @@ class FunctionDefinition(BaseModel):
             The validated dictionary of parameters.
 
         Raises:
-            ValueError: If any parameter name contains invalid characters.
+            ValueError: If the dict is empty.
         """
+        if not v:
+            raise ValueError("Function must have at least one parameter")
         for key in v.keys():
             if not re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', key):
                 raise ValueError(
                     f"Invalid parameter name: '{key}'. "
-                    "Must contain only letters, numbers, and underscores.")
+                    "Must contain only letters, numbers, and underscores."
+                )
         return v
 
 

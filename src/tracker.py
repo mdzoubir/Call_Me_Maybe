@@ -94,7 +94,7 @@ class JSONTracker:
 
         for index, (param_name, param_info) in enumerate(param_list):
             is_last = (index == len(param_list) - 1)
-            separator = "}" if is_last else ", "
+            separator = "}" if is_last else ","
 
             expected_key = f'"{param_name}": '
             if not remaining.startswith(expected_key):
@@ -126,7 +126,6 @@ class JSONTracker:
                         return [start_unlock]
 
                     if not is_integer and '.' not in remaining:
-                        # Force it to be able to type a decimal point
                         return [cont_unlock, "."]
                     return [cont_unlock, separator]
                 remaining = remaining[end_of_number:]
@@ -159,32 +158,21 @@ class JSONTracker:
                         break
 
                 if closing_quote == -1:
+                    close_chars = '"}' if is_last else '",'
                     if len(remaining) >= 60:
-                        if is_last:
-                            return ['"}']
-                        else:
-                            return ['",']
-
-                    if is_last:
-                        return [STRING_UNLOCK, '"', '"}']
-                    else:
-                        return [STRING_UNLOCK, '"', '",']
+                        return [close_chars]
+                    return [STRING_UNLOCK, '"', close_chars]
 
                 remaining = remaining[closing_quote + 1:]
 
-            # Separator handling
-            remaining = remaining.lstrip(" \t\n\r")
-            separator_char = "}" if is_last else ","
-            ideal_separator = "}" if is_last else ", "
-
-            if remaining.startswith(separator_char):
-                remaining = remaining[1:].lstrip(" \t\n\r")
+            if remaining.startswith(separator):
+                remaining = remaining[1:]
             elif not remaining:
-                return [ideal_separator]
+                return [separator]
             else:
                 return []
 
-        expected_close = "}}" if not param_list else "}"
+        expected_close = "}"
 
         if remaining == expected_close:
             return []

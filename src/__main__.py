@@ -73,23 +73,23 @@ def token_is_allowed(
                 return True
 
         elif allowed == NUMBER_START_UNLOCK:
-            if token_string and all(
+            if all(
                 c in VALID_NUM_START for c in token_string
             ):
                 return True
 
         elif allowed == NUMBER_CONT_UNLOCK:
-            if token_string and all(c in VALID_NUM_CONT for c in token_string):
+            if all(c in VALID_NUM_CONT for c in token_string):
                 return True
 
         elif allowed == INTEGER_START_UNLOCK:
-            if token_string and all(
+            if all(
                 c in VALID_INT_START for c in token_string
             ):
                 return True
 
         elif allowed == INTEGER_CONT_UNLOCK:
-            if token_string and all(c in VALID_INT_CONT for c in token_string):
+            if all(c in VALID_INT_CONT for c in token_string):
                 return True
 
         else:
@@ -156,7 +156,7 @@ def generate_json_for_prompt(
         str: The generated JSON string for the prompt.
     """
     request_prompt = build_request_prompt(user_request)
-    request_token_ids = (model.encode(request_prompt)[0]).tolist()
+    request_token_ids = list(model.encode(request_prompt)[0])
     input_token_ids = base_token_ids + request_token_ids
     generated_text = ""
 
@@ -183,7 +183,7 @@ def generate_json_for_prompt(
 
         best_logit = max(logits)
         if best_logit == float("-inf"):
-            break  # No valid token found, stop generation
+            break
         best_token_id = logits.index(best_logit)
         best_token_str = vocab[best_token_id]
         generated_text += best_token_str
@@ -238,11 +238,11 @@ def main() -> None:
     tracker = JSONTracker(functions)
 
     base_prompt = build_base_prompt(functions)
-    base_token_ids = (model.encode(base_prompt)[0]).tolist()
+    base_token_ids = list(model.encode(base_prompt)[0])
 
     results: List[str] = []
 
-    for index, prompt_entry in enumerate(prompts):
+    for prompt_entry in prompts:
         generated_fragment = generate_json_for_prompt(
             model=model,
             vocab=vocab,
