@@ -25,12 +25,13 @@ class JSONTracker:
         """
         self._functions_map = {f.name: f for f in functions}
 
-    def get_allowed_next(self, cur_sequence: str) -> List[str]:
+    def get_allowed_next(self, cur_sequence: str, prompt_len: int) -> List[str]:
         """Determine the allowed next strings given the currently generated
         sequence.
 
         Args:
             cur_sequence (str): The JSON sequence generated so far.
+            prompt_len (int): Len of the prompt
 
         Returns:
             List[str]: A list of allowed next strings or special unlock tokens.
@@ -50,7 +51,7 @@ class JSONTracker:
 
         text_inside_params = after_closing_quote[len(bridge):]
         if function_name in self._functions_map:
-            return self._handle_parameters(function_name, text_inside_params)
+            return self._handle_parameters(function_name, text_inside_params, prompt_len)
 
         return []
 
@@ -76,7 +77,7 @@ class JSONTracker:
         return valid_next
 
     def _handle_parameters(
-        self, function_name: str, remaining: str
+        self, function_name: str, remaining: str, prompt_len: int
     ) -> List[str]:
         """Handle the generation of function parameters based on the schema.
 
@@ -84,6 +85,7 @@ class JSONTracker:
             function_name (str): The name of the function being called.
             remaining (str): The characters typed inside the
                 parameters dictionary so far.
+            prompt_len (int): Prompt lenght
 
         Returns:
             List[str]: A list of allowed next characters, strings, or unlock
@@ -119,7 +121,7 @@ class JSONTracker:
                         end_of_number = pos
                         break
                 if end_of_number == -1:
-                    if len(remaining) >= 60:
+                    if len(remaining) >= prompt_len:
                         return [separator]
 
                     if remaining == "":
@@ -159,7 +161,7 @@ class JSONTracker:
 
                 if closing_quote == -1:
                     close_chars = '"}' if is_last else '",'
-                    if len(remaining) >= 60:
+                    if len(remaining) >= prompt_len:
                         return [close_chars]
                     return [STRING_UNLOCK, '"', close_chars]
 

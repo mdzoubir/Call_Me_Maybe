@@ -14,9 +14,10 @@ from src.tracker import (
 from src.schema import FunctionDefinition
 
 VALID_NUM_START = set("0123456789.-+")
-VALID_NUM_CONT = set("0123456789.")
+VALID_NUM_CONT = set("0123456789.eE+-") 
+
 VALID_INT_START = set("0123456789-+")
-VALID_INT_CONT = set("0123456789")
+VALID_INT_CONT = set("0123456789eE+-")
 
 DECISION_SENTINELS = {
     STRING_UNLOCK,
@@ -175,7 +176,7 @@ def generate_json_for_prompt(
         if generated_text.endswith('}}'):
             break
 
-        allowed_next = tracker.get_allowed_next(generated_text)
+        allowed_next = tracker.get_allowed_next(generated_text, len(user_request))
 
         if not allowed_next:
             break
