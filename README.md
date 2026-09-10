@@ -155,6 +155,5 @@ Output generated in `data/output/function_calling_results.json`:
 
 ### AI Usage Log
 - **Tasks Assisted by AI**:
-  - Formulated state machine edge-case rules for BPE numeric sentinels.
-  - Verification of PEP 8 styling and `mypy --strict` type annotations.
-  - Documentation structure generation in compliance with Chapter VI requirements.
+  - Explain the BPE algo and the llm generation process.
+  - Documentation structure generation and style.

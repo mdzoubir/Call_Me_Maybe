@@ -80,6 +80,113 @@ class JSONTracker:
                     valid_next.append('"')
         return valid_next
 
+    def _match_number_value(
+        self, remaining: str, is_integer: bool, separator: str, prompt_len: int
+    ) -> tuple[bool, str, List[str]]:
+        """Validate partial or complete number/integer generation.
+
+        Args:
+            remaining (str): The characters generated so far for this value.
+            is_integer (bool): True if the expected type is an integer, False
+                if it is a float/number.
+            separator (str): The character expected after this value (usually
+                a comma or closing brace).
+            prompt_len (int): Length of the prompt string to constrain early
+                closing.
+
+        Returns:
+            tuple[bool, str, List[str]]: A tuple containing:
+                - bool: True if the value is completely matched.
+                - str: The updated remaining string after parsing this value.
+                - List[str]: A list of allowed next tokens if incomplete.
+        """
+        start_unlock = (
+            INTEGER_START_UNLOCK if is_integer else NUMBER_START_UNLOCK
+        )
+        cont_unlock = (
+            INTEGER_CONT_UNLOCK if is_integer else NUMBER_CONT_UNLOCK
+        )
+
+        end_of_number = -1
+        for pos, char in enumerate(remaining):
+            if char in ",}":
+                end_of_number = pos
+                break
+
+        if end_of_number == -1:
+            if len(remaining) >= prompt_len:
+                return False, remaining, [separator]
+            if remaining == "":
+                return False, remaining, [start_unlock]
+            if not is_integer and '.' not in remaining:
+                return False, remaining, [cont_unlock, "."]
+            return False, remaining, [cont_unlock, separator]
+
+        return True, remaining[end_of_number:], []
+
+    def _match_boolean_value(
+        self, remaining: str
+    ) -> tuple[bool, str, List[str]]:
+        """Validate partial or complete boolean generation.
+
+        Args:
+            remaining (str): The characters generated so far for this value.
+
+        Returns:
+            tuple[bool, str, List[str]]: A tuple containing:
+                - bool: True if the boolean value is completely matched.
+                - str: The updated remaining string after parsing this value.
+                - List[str]: A list of allowed next tokens if incomplete.
+        """
+        for val in ("true", "false"):
+            if remaining.startswith(val):
+                return True, remaining[len(val):], []
+        else:
+            return False, remaining, [
+                v[len(remaining):] for v in ("true", "false")
+                if v.startswith(remaining)
+            ]
+
+    def _match_string_value(
+        self, remaining: str, separator: str, prompt_len: int
+    ) -> tuple[bool, str, List[str]]:
+        """Validate partial or complete string generation.
+
+        Args:
+            remaining (str): The characters generated so far for this value.
+            separator (str): The character expected after this value (usually
+                a comma or closing brace).
+            prompt_len (int): Length of the prompt string to constrain early
+                closing.
+
+        Returns:
+            tuple[bool, str, List[str]]: A tuple containing:
+                - bool: True if the string value is completely matched.
+                - str: The updated remaining string after parsing this value.
+                - List[str]: A list of allowed next tokens if incomplete.
+        """
+        if not remaining.startswith('"'):
+            return False, remaining, ['"']
+
+        closing_quote = -1
+        escaped = False
+        for i in range(1, len(remaining)):
+            if escaped:
+                escaped = False
+            elif remaining[i] == '\\':
+                escaped = True
+            elif remaining[i] == '"':
+                closing_quote = i
+                break
+
+        if closing_quote == -1:
+            close_chars = '"' + separator
+            if len(remaining) >= prompt_len:
+                return False, remaining, [close_chars]
+            return False, remaining, [STRING_UNLOCK, '"', close_chars]
+
+        return True, remaining[closing_quote + 1:], []
+
     def _handle_parameters(
         self, function_name: str, remaining: str, prompt_len: int
     ) -> List[str]:
@@ -110,66 +217,29 @@ class JSONTracker:
 
             remaining = remaining[len(expected_key):]
 
+            is_complete = False
+            allowed_next: List[str] = []
+
             if param_info.type in ("number", "integer"):
-                is_integer = (param_info.type == "integer")
-                start_unlock = (
-                    INTEGER_START_UNLOCK if is_integer else NUMBER_START_UNLOCK
+                (is_complete, remaining, allowed_next) = (
+                    self._match_number_value(
+                        remaining,
+                        param_info.type == "integer",
+                        separator,
+                        prompt_len
+                    )
                 )
-                cont_unlock = (
-                    INTEGER_CONT_UNLOCK if is_integer else NUMBER_CONT_UNLOCK
-                )
-
-                end_of_number = -1
-                for pos, char in enumerate(remaining):
-                    if char in ",}":
-                        end_of_number = pos
-                        break
-                if end_of_number == -1:
-                    if len(remaining) >= prompt_len:
-                        return [separator]
-
-                    if remaining == "":
-                        return [start_unlock]
-
-                    if not is_integer and '.' not in remaining:
-                        return [cont_unlock, "."]
-                    return [cont_unlock, separator]
-                remaining = remaining[end_of_number:]
-
             elif param_info.type == "boolean":
-                if remaining.startswith("true"):
-                    remaining = remaining[len("true"):]
-                elif remaining.startswith("false"):
-                    remaining = remaining[len("false"):]
-                else:
-                    options: List[str] = []
-                    if "true".startswith(remaining):
-                        options.append("true"[len(remaining):])
-                    if "false".startswith(remaining):
-                        options.append("false"[len(remaining):])
-                    return options
-
+                (is_complete, remaining, allowed_next) = (
+                    self._match_boolean_value(remaining)
+                )
             elif param_info.type == "string":
-                if not remaining.startswith('"'):
-                    return ['"']
-                closing_quote = -1
-                escaped = False
-                for i in range(1, len(remaining)):
-                    if escaped:
-                        escaped = False
-                    elif remaining[i] == '\\':
-                        escaped = True
-                    elif remaining[i] == '"':
-                        closing_quote = i
-                        break
+                (is_complete, remaining, allowed_next) = (
+                    self._match_string_value(remaining, separator, prompt_len)
+                )
 
-                if closing_quote == -1:
-                    close_chars = '"}' if is_last else '",'
-                    if len(remaining) >= prompt_len:
-                        return [close_chars]
-                    return [STRING_UNLOCK, '"', close_chars]
-
-                remaining = remaining[closing_quote + 1:]
+            if not is_complete:
+                return allowed_next
 
             if remaining.startswith(separator):
                 remaining = remaining[1:]
@@ -179,7 +249,6 @@ class JSONTracker:
                 return []
 
         expected_close = "}"
-
         if remaining == expected_close:
             return []
         if expected_close.startswith(remaining):
