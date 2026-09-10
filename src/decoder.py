@@ -14,7 +14,7 @@ from src.tracker import (
 from src.schema import FunctionDefinition
 
 VALID_NUM_START = set("0123456789.-+")
-VALID_NUM_CONT = set("0123456789.eE+-") 
+VALID_NUM_CONT = set("0123456789.eE+-")
 
 VALID_INT_START = set("0123456789-+")
 VALID_INT_CONT = set("0123456789eE+-")
@@ -116,13 +116,16 @@ def build_base_prompt(functions: List[FunctionDefinition]) -> str:
     formatted_functions = "\n".join(
         [f"- {f.name}: {f.description}" for f in functions]
     )
-    
+
     # Added explicit regex examples to guide the 0.6B model
     prompt = (
         "System: You are a strict function-calling assistant. "
-        "Choose the single best function from the list below to fulfill the prompt. "
-        "Extract argument values and replacement strings EXACTLY as requested in the prompt. "
-        "For regular expressions, strictly follow these exact formats and do NOT add capture groups (): \n"
+        "Choose the single best function from the list below "
+        "to fulfill the prompt. "
+        "Extract argument values and replacement strings EXACTLY "
+        "as requested in the prompt. "
+        "For regular expressions, strictly follow these exact formats "
+        "and do NOT add capture groups (): \n"
         " - To match numbers: \\d+\n"
         " - To match vowels: [aeiouAEIOU]\n"
         " - To match specific whole words (e.g., 'cat'): \\bcat\\b\n\n"
@@ -176,7 +179,9 @@ def generate_json_for_prompt(
         if generated_text.endswith('}}'):
             break
 
-        allowed_next = tracker.get_allowed_next(generated_text, len(user_request))
+        allowed_next = tracker.get_allowed_next(
+            generated_text, len(user_request)
+        )
 
         if not allowed_next:
             break

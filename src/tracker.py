@@ -25,7 +25,9 @@ class JSONTracker:
         """
         self._functions_map = {f.name: f for f in functions}
 
-    def get_allowed_next(self, cur_sequence: str, prompt_len: int) -> List[str]:
+    def get_allowed_next(
+        self, cur_sequence: str, prompt_len: int
+    ) -> List[str]:
         """Determine the allowed next strings given the currently generated
         sequence.
 
@@ -51,7 +53,9 @@ class JSONTracker:
 
         text_inside_params = after_closing_quote[len(bridge):]
         if function_name in self._functions_map:
-            return self._handle_parameters(function_name, text_inside_params, prompt_len)
+            return self._handle_parameters(
+                function_name, text_inside_params, prompt_len
+            )
 
         return []
 
