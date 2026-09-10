@@ -28,6 +28,57 @@ DECISION_SENTINELS = {
 }
 
 
+def _check_string_token(token_string: str, allowed_next: List[str]) -> bool:
+    """Validate a string token, handling unescaped quotes and suffixes.
+
+    Args:
+        token_string (str): The token string to check.
+        allowed_next (List[str]): List of allowed next patterns.
+
+    Returns:
+        bool: True if the string token is valid.
+    """
+    unescaped_quote_idx = -1
+    escaped = False
+    for i, char in enumerate(token_string):
+        if escaped:
+            escaped = False
+        elif char == '\\':
+            escaped = True
+        elif char == '"':
+            unescaped_quote_idx = i
+            break
+
+    if unescaped_quote_idx == -1:
+        return True
+
+    suffix = token_string[unescaped_quote_idx:]
+    if suffix == '"':
+        return True
+    return False
+
+
+def _check_numeric_token(token_string: str, sentinel: str) -> bool:
+    """Validate numeric characters against specific sentinel rules.
+
+    Args:
+        token_string (str): The token string to check.
+        sentinel (str): The numeric sentinel rule to apply.
+
+    Returns:
+        bool: True if the token strictly contains allowed numeric chars.
+    """
+    if sentinel == NUMBER_START_UNLOCK:
+        return all(c in VALID_NUM_START for c in token_string)
+    elif sentinel == NUMBER_CONT_UNLOCK:
+        return all(c in VALID_NUM_CONT for c in token_string)
+    elif sentinel == INTEGER_START_UNLOCK:
+        return all(c in VALID_INT_START for c in token_string)
+    elif sentinel == INTEGER_CONT_UNLOCK:
+        return all(c in VALID_INT_CONT for c in token_string)
+    return False
+
+
 def token_is_allowed(
     token_string: str,
     allowed_next: List[str],
@@ -43,59 +94,12 @@ def token_is_allowed(
         bool: True if the token is allowed, False otherwise.
     """
     for allowed in allowed_next:
-
         if allowed == STRING_UNLOCK:
-            unescaped_quote_idx = -1
-            escaped = False
-            for i, char in enumerate(token_string):
-                if escaped:
-                    escaped = False
-                elif char == '\\':
-                    escaped = True
-                elif char == '"':
-                    unescaped_quote_idx = i
-                    break
-
-            if unescaped_quote_idx == -1:
+            if _check_string_token(token_string, allowed_next):
                 return True
-
-            suffix = token_string[unescaped_quote_idx:]
-            for other in allowed_next:
-                if (
-                    other == STRING_UNLOCK
-                    or other.startswith("NUM_")
-                    or other.startswith("INT_")
-                ):
-                    continue
-                if other == '"' and suffix == '"':
-                    return True
-                if other.startswith(suffix):
-                    return True
-
-        elif allowed == '"':
-            if token_string == '"':
+        elif allowed in DECISION_SENTINELS:
+            if _check_numeric_token(token_string, allowed):
                 return True
-
-        elif allowed == NUMBER_START_UNLOCK:
-            if all(
-                c in VALID_NUM_START for c in token_string
-            ):
-                return True
-
-        elif allowed == NUMBER_CONT_UNLOCK:
-            if all(c in VALID_NUM_CONT for c in token_string):
-                return True
-
-        elif allowed == INTEGER_START_UNLOCK:
-            if all(
-                c in VALID_INT_START for c in token_string
-            ):
-                return True
-
-        elif allowed == INTEGER_CONT_UNLOCK:
-            if all(c in VALID_INT_CONT for c in token_string):
-                return True
-
         else:
             if allowed.startswith(token_string):
                 return True
